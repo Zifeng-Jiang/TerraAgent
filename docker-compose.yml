@@ -1,0 +1,200 @@
+services:
+  minio:
+    image: quay.io/minio/minio:latest
+    container_name: terra-agent-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}"
+      MINIO_BROWSER_REDIRECT_URL: "${MINIO_BROWSER_REDIRECT_URL:-http://localhost:19001}"
+      MINIO_BUCKET: "${MINIO_BUCKET:-terraagent}"
+    ports:
+      - "${MINIO_API_PORT:-19000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-19001}:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: terra-agent-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}"
+      MINIO_BUCKET: "${MINIO_BUCKET:-terraagent}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
+        mc mb --ignore-existing "local/$${MINIO_BUCKET:-terraagent}"
+        mc anonymous set none "local/$${MINIO_BUCKET:-terraagent}"
+    security_opt:
+      - no-new-privileges:true
+
+  minio-mount:
+    image: ghcr.io/rclone/rclone:latest
+    container_name: terra-agent-minio-mount
+    restart: unless-stopped
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}"
+      MINIO_BUCKET: "${MINIO_BUCKET:-terraagent}"
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - type: bind
+        source: ${TERRAAGENT_HOST_DATA_ROOT:-/mnt/terraagent}
+        target: /mnt/terraagent
+        bind:
+          propagation: rshared
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        exec rclone mount ":s3:$${MINIO_BUCKET:-terraagent}" /mnt/terraagent \
+          --s3-provider Minio \
+          --s3-endpoint http://minio:9000 \
+          --s3-access-key-id "$${MINIO_ROOT_USER}" \
+          --s3-secret-access-key "$${MINIO_ROOT_PASSWORD}" \
+          --s3-region us-east-1 \
+          --allow-other \
+          --allow-non-empty \
+          --vfs-cache-mode writes \
+          --dir-cache-time 10s \
+          --poll-interval 0
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q ' /mnt/terraagent ' /proc/mounts && test -d /mnt/terraagent/users && test -d /mnt/terraagent/public"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  gateway-proxy:
+    image: nginx:1.27-alpine
+    container_name: terra-agent-gateway-proxy
+    restart: unless-stopped
+    depends_on:
+      - terra-agent
+    ports:
+      - "8765:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    security_opt:
+      - no-new-privileges:true
+
+  terra-agent:
+    container_name: terra-agent
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["gateway"]
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TERRAAGENT_RUNTIME__SANDBOX_RUNNER_MODE: "http"
+      TERRAAGENT_RUNTIME__SANDBOX_RUNNER_URL: "http://sandbox-runner:8787"
+      TERRAAGENT_RUNTIME__DATA_ROOT: "${TERRAAGENT_HOST_DATA_ROOT:-/mnt/terraagent}"
+      # OpenAI Compatible provider (LiteLLM): OPENAI_* come from env_file (.env).
+      # entrypoint.sh maps them to TERRAAGENT_* — do NOT use ${OPENAI_API_KEY} here;
+      # compose substitutes host-shell env before .env and would pick the wrong key.
+      TERRAAGENT_AGENTS__DEFAULTS__PROVIDER: custom
+      # Reasoning: GPT-5 returns a readable reasoning summary via the Responses
+      # API (auto-enabled while TerraAgent is on); effort drives summary depth.
+      TERRAAGENT_AGENTS__DEFAULTS__REASONING_EFFORT: "medium"
+      # WebSocket + WebUI (bind all interfaces inside container)
+      TERRAAGENT_CHANNELS__WEBSOCKET__ENABLED: "true"
+      TERRAAGENT_CHANNELS__WEBSOCKET__HOST: "0.0.0.0"
+      TERRAAGENT_GATEWAY__HOST: "0.0.0.0"
+      TERRAAGENT_RUNTIME__UPLOAD__HOST: "0.0.0.0"
+    depends_on:
+      sandbox-runner:
+        condition: service_healthy
+    expose:
+      - "18790"
+      - "8765"
+      - "18791"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  sandbox-runner:
+    container_name: sandbox-runner
+    build:
+      context: .
+      dockerfile: services/sandbox-runner/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      minio-mount:
+        condition: service_healthy
+    environment:
+      TERRAAGENT_HOST_DATA_ROOT: "${TERRAAGENT_HOST_DATA_ROOT:-/mnt/terraagent}"
+      TERRAAGENT_SANDBOX_IMAGE: "${TERRAAGENT_SANDBOX_IMAGE:-terra-agent-sandbox:latest}"
+      TERRAAGENT_SANDBOX_RUNNER_PORT: "8787"
+      TERRAAGENT_SANDBOX_USER: "${TERRAAGENT_SANDBOX_USER:-1000:1000}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Bind data subdirs only; do not expose repo source or MCP trees into runner.
+      - ${TERRAAGENT_HOST_DATA_ROOT:-/mnt/terraagent}/users:${TERRAAGENT_HOST_DATA_ROOT:-/mnt/terraagent}/users
+      - ${TERRAAGENT_HOST_DATA_ROOT:-/mnt/terraagent}/public:${TERRAAGENT_HOST_DATA_ROOT:-/mnt/terraagent}/public
+    expose:
+      - "8787"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=2).read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  sandbox-image:
+    image: terra-agent-sandbox:latest
+    build:
+      context: .
+      dockerfile: services/sandbox-image/Dockerfile
+    command: ["python", "-c", "print('terra-agent sandbox image ready')"]
+    profiles:
+      - build
+
+  sandbox-image-guard:
+    container_name: terra-agent-sandbox-guard
+    image: terra-agent-sandbox:latest
+    command: ["sleep", "infinity"]
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.05"
+          memory: 32M
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  minio-data:

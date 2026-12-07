@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerraAgent — Graph Deck</title>
+<style>/* html-ppt :: shared webfonts */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap');
+</style>
+<style>/* html-ppt :: base.css */
+:root {
+  --bg: #ffffff;
+  --bg-soft: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f2f2f4;
+  --border: rgba(0,0,0,.08);
+  --border-strong: rgba(0,0,0,.16);
+  --text-1: #111216;
+  --text-2: #55596a;
+  --text-3: #8a8f9e;
+  --accent: #3b6cff;
+  --accent-2: #7a5cff;
+  --accent-3: #ff5c8a;
+  --good: #1aaf6c;
+  --warn: #f5a524;
+  --bad:  #e0445a;
+  --grad: linear-gradient(135deg,#3b6cff,#7a5cff 55%,#ff5c8a);
+  --grad-soft: linear-gradient(135deg,#eef2ff,#f5ecff 55%,#ffeef5);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-lg: 26px;
+  --shadow: 0 10px 30px rgba(18,24,40,.08), 0 2px 6px rgba(18,24,40,.04);
+  --shadow-lg: 0 24px 60px rgba(18,24,40,.14), 0 6px 16px rgba(18,24,40,.06);
+  --font-sans: 'Inter','Noto Sans SC',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;
+  --font-serif: 'Playfair Display','Noto Serif SC',Georgia,serif;
+  --font-mono: 'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace;
+  --font-display: var(--font-sans);
+  --letter-tight: -.03em;
+  --letter-normal: -.01em;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text-1);
+  font-family:var(--font-sans);font-weight:400;line-height:1.6;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  letter-spacing:var(--letter-normal)}
+img,svg,video{max-width:100%;display:block}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd,pre,samp{font-family:var(--font-mono)}
+.deck{position:relative;width:100vw;height:100vh;overflow:hidden;background:var(--bg)}
+.slide{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:72px 96px;
+  box-sizing:border-box;
+  opacity:0;pointer-events:none;
+  transition:opacity .5s var(--ease), transform .5s var(--ease);
+  transform:translateX(30px);
+  overflow:hidden;
+}
+.slide.is-active{opacity:1;pointer-events:auto;transform:translateX(0);z-index:2}
+.slide.is-prev{transform:translateX(-30px)}
+body.single .slide{position:relative;width:100vw;height:100vh;opacity:1;transform:none;pointer-events:auto}
+.eyebrow{font-size:13px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
+.notes{display:none!important}
+@media print{
+  .slide{position:relative;opacity:1!important;transform:none!important;page-break-after:always;height:100vh}
+}
+</style>
+<style>/* graphify-dark-graph */
+.tpl-graphify-dark-graph{
+  --gd-bg:#06060c;
+  --gd-bg2:#0e1020;
+  --gd-text:#f0ece4;
+  --gd-text2:#b0a99e;
+  --gd-text3:#7a746c;
+  --gd-warm:#e8a87c;
+  --gd-blue:#7eb8da;
+  --gd-green:#7ed3a4;
+  --gd-rose:#d4a0b9;
+  --gd-purple:#b8a4d6;
+  --gd-danger:#e07070;
+  background:var(--gd-bg);
+  color:var(--gd-text);
+  font-family:'Inter','Noto Sans SC',-apple-system,sans-serif;
+  letter-spacing:-.01em;
+}
+.tpl-graphify-dark-graph a{color:var(--gd-blue)}
+.tpl-graphify-dark-graph .slide{background:linear-gradient(160deg,#08080f,#0e1020 50%,#08080f);color:var(--gd-text);padding:64px 88px;overflow:hidden}
+.tpl-graphify-dark-graph .gd-ambient{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.tpl-graphify-dark-graph .gd-orb{position:absolute;border-radius:50%;filter:blur(110px);opacity:.35;animation:gdDrift 22s ease-in-out infinite alternate}
+.tpl-graphify-dark-graph .gd-orb-1{width:520px;height:520px;background:radial-gradient(circle,rgba(126,184,218,.55),transparent 70%);top:-12%;left:-6%}
+.tpl-graphify-dark-graph .gd-orb-2{width:460px;height:460px;background:radial-gradient(circle,rgba(232,168,124,.45),transparent 70%);top:55%;right:-8%;animation-delay:-6s}
+.tpl-graphify-dark-graph .gd-orb-3{width:420px;height:420px;background:radial-gradient(circle,rgba(184,164,214,.4),transparent 70%);bottom:-8%;left:30%;animation-delay:-11s}
+@keyframes gdDrift{0%{transform:translate(0,0) scale(1)}100%{transform:translate(25px,-20px) scale(1.08)}}
+.tpl-graphify-dark-graph .slide > *{position:relative;z-index:2}
+.tpl-graphify-dark-graph .gd-snum{position:absolute;top:28px;right:40px;font-size:12px;letter-spacing:.25em;color:var(--gd-text3);z-index:3}
+.tpl-graphify-dark-graph .gd-eyebrow{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--gd-text3);font-weight:500}
+.tpl-graphify-dark-graph .gd-h1{font-size:74px;font-weight:800;line-height:1.08;letter-spacing:-.02em;margin:16px 0 10px;color:var(--gd-text)}
+.tpl-graphify-dark-graph .gd-h2{font-size:52px;font-weight:700;line-height:1.12;margin:0 0 14px}
+.tpl-graphify-dark-graph .gd-h3{font-size:28px;font-weight:600;line-height:1.2;margin:0 0 8px}
+.tpl-graphify-dark-graph .gd-lede{font-size:22px;line-height:1.65;font-weight:300;color:var(--gd-text2);max-width:850px}
+.tpl-graphify-dark-graph .gd-rainbow{background:linear-gradient(90deg,#ff0080,#ff4d00,#ff9900,#ffe600,#00c853,#0091ea,#6200ea,#ff0080);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:gdRainbow 4s linear infinite}
+@keyframes gdRainbow{0%{background-position:0% center}100%{background-position:200% center}}
+.tpl-graphify-dark-graph .gd-grad{background:linear-gradient(135deg,var(--gd-warm),var(--gd-rose),var(--gd-purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.tpl-graphify-dark-graph .gd-accent{color:var(--gd-warm);font-weight:500}
+.tpl-graphify-dark-graph .gd-green{color:var(--gd-green)}
+.tpl-graphify-dark-graph .gd-blue{color:var(--gd-blue)}
+.tpl-graphify-dark-graph .gd-dim{color:var(--gd-text2)}
+.tpl-graphify-dark-graph .gd-mono{font-family:'JetBrains Mono',monospace}
+.tpl-graphify-dark-graph .gd-glass{position:relative;overflow:hidden;border-radius:20px;padding:22px 26px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(20px) saturate(160%);box-shadow:0 8px 32px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08)}
+.tpl-graphify-dark-graph .gd-glass::before{content:'';position:absolute;top:0;left:0;right:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.05),transparent);pointer-events:none}
+.tpl-graphify-dark-graph .gd-glass-warm{background:rgba(232,168,124,.06);border-color:rgba(232,168,124,.2)}
+.tpl-graphify-dark-graph .gd-glass-green{background:rgba(126,211,164,.06);border-color:rgba(126,211,164,.2)}
+.tpl-graphify-dark-graph .gd-glass-blue{background:rgba(126,184,218,.06);border-color:rgba(126,184,218,.2)}
+.tpl-graphify-dark-graph .gd-glass-purple{background:rgba(184,164,214,.06);border-color:rgba(184,164,214,.2)}
+.tpl-graphify-dark-graph .gd-grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px}
+.tpl-graphify-dark-graph .gd-grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px}
+.tpl-graphify-dark-graph .gd-grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:24px}
+.tpl-graphify-dark-graph .gd-tag{display:inline-block;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:500;margin:2px 4px 2px 0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--gd-text2)}
+.tpl-graphify-dark-graph .gd-cmd{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:700;color:var(--gd-green);text-shadow:0 0 30px rgba(126,211,164,.45),0 0 60px rgba(126,211,164,.15);letter-spacing:-.01em}
+.tpl-graphify-dark-graph .gd-big{font-size:120px;font-weight:900;letter-spacing:-.04em;line-height:1}
+.tpl-graphify-dark-graph .gd-codebox{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:22px 26px;font-family:'JetBrains Mono',monospace;font-size:14px;line-height:1.8;color:#d8d4c8}
+.tpl-graphify-dark-graph .gd-codebox .cm{color:#6b6a62}
+.tpl-graphify-dark-graph .gd-codebox .kw{color:var(--gd-warm)}
+.tpl-graphify-dark-graph .gd-codebox .st{color:var(--gd-green)}
+.tpl-graphify-dark-graph .gd-codebox .fn{color:var(--gd-blue)}
+.tpl-graphify-dark-graph .gd-row{display:grid;grid-template-columns:180px 1fr;gap:20px;padding:16px 0;border-bottom:1px solid rgba(255,255,255,.08);align-items:start}
+.tpl-graphify-dark-graph .gd-row:last-child{border-bottom:none}
+.tpl-graphify-dark-graph .gd-row strong{color:var(--gd-text);font-weight:600}
+.tpl-graphify-dark-graph .gd-row p{margin:0;font-size:15px;line-height:1.6;color:var(--gd-text2)}
+.tpl-graphify-dark-graph .gd-flow{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:20px;font-size:14px;color:var(--gd-text3)}
+.tpl-graphify-dark-graph .gd-flow span{padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--gd-text2)}
+.tpl-graphify-dark-graph .gd-flow .arr{color:var(--gd-text3);padding:0;border:none;background:none}
+</style>
+<style>
+/* Static-preview fallback (no runtime.js — scroll all slides) */
+.deck{height:auto;min-height:100vh;overflow:visible}
+.slide{position:relative;inset:auto;opacity:1;pointer-events:auto;transform:none;height:100vh;page-break-after:always}
+</style>
+</head>
+<body class="tpl-graphify-dark-graph">
+<div class="deck">
+
+  <!-- 01 COVER -->
+  <section class="slide is-active">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-1"></div><div class="gd-orb gd-orb-2"></div><div class="gd-orb gd-orb-3"></div></div>
+    <svg viewBox="0 0 1600 900" style="position:absolute;inset:0;width:100%;height:100%;opacity:.38;z-index:1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <g stroke="#7eb8da" stroke-width="1" stroke-opacity=".5" fill="none">
+        <line x1="300" y1="200" x2="520" y2="340"/><line x1="520" y1="340" x2="780" y2="260"/>
+        <line x1="780" y1="260" x2="1040" y2="420"/><line x1="520" y1="340" x2="640" y2="560"/>
+        <line x1="640" y1="560" x2="900" y2="620"/><line x1="900" y1="620" x2="1040" y2="420"/>
+        <line x1="1040" y1="420" x2="1260" y2="300"/><line x1="1260" y1="300" x2="1380" y2="500"/>
+        <line x1="900" y1="620" x2="1120" y2="720"/><line x1="300" y1="200" x2="200" y2="420"/>
+        <line x1="200" y1="420" x2="360" y2="640"/><line x1="360" y1="640" x2="640" y2="560"/>
+      </g>
+      <g>
+        <circle cx="300" cy="200" r="10" fill="#e8a87c"/><circle cx="520" cy="340" r="14" fill="#7eb8da"/>
+        <circle cx="780" cy="260" r="9" fill="#7ed3a4"/><circle cx="1040" cy="420" r="18" fill="#b8a4d6"/>
+        <circle cx="640" cy="560" r="11" fill="#d4a0b9"/><circle cx="900" cy="620" r="12" fill="#e8a87c"/>
+        <circle cx="1260" cy="300" r="8" fill="#7ed3a4"/><circle cx="1380" cy="500" r="10" fill="#7eb8da"/>
+        <circle cx="1120" cy="720" r="9" fill="#d4a0b9"/><circle cx="200" cy="420" r="8" fill="#b8a4d6"/>
+        <circle cx="360" cy="640" r="11" fill="#7eb8da"/>
+      </g>
+    </svg>
+    <div class="gd-snum">01 / 12</div>
+    <div style="margin-top:auto">
+      <p class="gd-eyebrow">Earth Observation · Agent as a Service (AaaS)</p>
+      <h1 class="gd-h1" style="font-size:88px"><span class="gd-rainbow">TerraAgent</span></h1>
+      <p class="gd-lede" style="margin-top:20px">面向地球观测与遥感分析的智能 Agent —— <span class="gd-accent">自然语言描述任务，端到端完成数据获取、处理建模与结果解读。</span></p>
+      <div style="margin-top:28px">
+        <span class="gd-tag">自然语言编排</span>
+        <span class="gd-tag">遥感 MCP</span>
+        <span class="gd-tag">隔离沙箱</span>
+        <span class="gd-tag">Sub-agent</span>
+      </div>
+      <p class="gd-eyebrow" style="margin-top:26px">Standalone Runtime · v0.2.0</p>
+    </div>
+  </section>
+
+  <!-- 02 OVERVIEW -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-1"></div><div class="gd-orb gd-orb-3"></div></div>
+    <div class="gd-snum">02 / 12</div>
+    <p class="gd-eyebrow">Overview</p>
+    <h2 class="gd-h2">产品<span class="gd-grad">概述</span></h2>
+    <div class="gd-glass" style="margin-top:28px">
+      <p style="font-size:20px;line-height:1.7;color:var(--gd-text2);margin:0">
+        <strong style="color:var(--gd-text)">TerraAgent</strong> 是面向地球观测与遥感分析的智能 Agent：用户用自然语言描述任务，系统编排遥感工具、代码执行与工作区操作，完成从<strong class="gd-accent">数据获取</strong>、<strong class="gd-blue">处理建模</strong>到<strong class="gd-green">结果解读</strong>的端到端分析。
+      </p>
+    </div>
+    <div class="gd-glass gd-glass-blue" style="margin-top:20px">
+      <p style="font-size:16px;line-height:1.65;color:var(--gd-text2);margin:0">
+        更完整的产品与技术说明见 <a href="docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>。
+      </p>
+    </div>
+  </section>
+
+  <!-- 03 RUNTIME -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-2"></div></div>
+    <div class="gd-snum">03 / 12</div>
+    <p class="gd-eyebrow">Runtime</p>
+    <h2 class="gd-h2">单一 <span class="gd-grad">TerraAgent</span> 运行时</h2>
+    <div class="gd-glass gd-glass-warm" style="margin-top:28px">
+      <p style="font-size:19px;line-height:1.7;color:var(--gd-text2);margin:0 0 18px">
+        核心 Agent 循环、会话、Web 接入、MCP 与沙箱能力统一收敛在 <code class="gd-mono" style="color:var(--gd-blue)">terraagent/</code> 包中，不存在产品运行时双路径。
+      </p>
+      <p style="font-size:19px;line-height:1.7;color:var(--gd-text2);margin:0">
+        产品定义、工具策略与安全边界以本仓库架构文档为准；开源来源与许可归属见 <a href="THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>。
+      </p>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px;margin-top:28px">
+      <div class="gd-glass gd-glass-green" style="flex:1;text-align:center;padding:18px">
+        <div style="font-size:28px">🧠</div>
+        <div style="font-weight:600;margin-top:8px">统一运行时</div>
+        <div class="gd-dim" style="font-size:13px">Agent 循环 · Provider · 通道</div>
+      </div>
+      <div style="color:var(--gd-text3);font-size:24px">→</div>
+      <div class="gd-glass gd-glass-blue" style="flex:1;text-align:center;padding:18px">
+        <div style="font-size:28px">🛰️</div>
+        <div style="font-weight:600;margin-top:8px">独立产品</div>
+        <div class="gd-dim" style="font-size:13px">遥感工具 · MCP · 沙箱策略</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 POSITIONING SECTION -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-1"></div><div class="gd-orb gd-orb-2"></div></div>
+    <div class="gd-snum">04 / 12</div>
+    <div style="margin:auto 0">
+      <div class="gd-eyebrow">Section</div>
+      <h1 class="gd-h1" style="font-size:100px">产品<span class="gd-grad">定位</span></h1>
+      <p class="gd-lede">多用户 Agent as a Service（AaaS）· 遥感与地球观测统一对话式入口</p>
+    </div>
+  </section>
+
+  <!-- 05 POSITIONING DETAILS -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-3"></div></div>
+    <div class="gd-snum">05 / 12</div>
+    <p class="gd-eyebrow">Positioning</p>
+    <h2 class="gd-h2">三大<span class="gd-grad">支柱</span></h2>
+    <div class="gd-grid-3">
+      <div class="gd-glass gd-glass-warm">
+        <div style="font-size:28px;font-weight:700;color:var(--gd-warm);margin-bottom:10px">01</div>
+        <h4 style="margin:0 0 8px;font-size:18px">自然语言驱动</h4>
+        <p class="gd-dim" style="font-size:14px;line-height:1.6;margin:0">用自然语言描述分析需求，Agent 动态选择工具与执行顺序，降低 GDAL、时序分析、模型推理等能力的使用门槛。</p>
+      </div>
+      <div class="gd-glass gd-glass-blue">
+        <div style="font-size:28px;font-weight:700;color:var(--gd-blue);margin-bottom:10px">02</div>
+        <h4 style="margin:0 0 8px;font-size:18px">MCP Server 外置</h4>
+        <p class="gd-dim" style="font-size:14px;line-height:1.6;margin:0">将领域能力以 <strong class="gd-blue">MCP Server</strong> 形式外置部署，Agent 作为 Client 按需调用，便于扩展与运维。</p>
+      </div>
+      <div class="gd-glass gd-glass-green">
+        <div style="font-size:28px;font-weight:700;color:var(--gd-green);margin-bottom:10px">03</div>
+        <h4 style="margin:0 0 8px;font-size:18px">隔离沙箱</h4>
+        <p class="gd-dim" style="font-size:14px;line-height:1.6;margin:0">在隔离沙箱中执行 Python / Shell 与工作区读写，结合分层安全策略保护数据与密钥。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 AGENT CAPABILITIES SECTION -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-2"></div><div class="gd-orb gd-orb-3"></div></div>
+    <div class="gd-snum">06 / 12</div>
+    <div style="margin:auto 0">
+      <div class="gd-eyebrow">Capabilities</div>
+      <h1 class="gd-h1" style="font-size:90px">Agent <span class="gd-grad">能做什么</span></h1>
+      <p class="gd-lede">主 Agent 通过统一的 <code class="gd-mono gd-blue">TerraAgentRunner</code> 接收请求，在单一会话内完成「理解任务 → 选工具 → 执行 → 汇总」循环。</p>
+    </div>
+  </section>
+
+  <!-- 07 CAPABILITIES 1 -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-1"></div></div>
+    <div class="gd-snum">07 / 12</div>
+    <p class="gd-eyebrow">Capabilities · 1/2</p>
+    <h2 class="gd-h2">核心<span class="gd-grad">能力</span></h2>
+    <div class="gd-glass" style="margin-top:20px;padding:8px 26px">
+      <div class="gd-row">
+        <strong>遥感 MCP 工具</strong>
+        <p>连接独立部署的 MCP 服务（通用工具、数据获取、遥感模型、分析等），由模型按任务动态选择调用。详见架构文档 Tool Hub / MCP 章节。</p>
+      </div>
+      <div class="gd-row">
+        <strong>沙箱执行</strong>
+        <p>在短生命周期容器内运行 <code class="gd-mono gd-green">exec_python</code>、<code class="gd-mono gd-green">exec_shell</code>，并受沙箱包装的文件系统工具约束；用户数据与公共数据集按策略挂载。</p>
+      </div>
+      <div class="gd-row">
+        <strong>工作区与 Skills</strong>
+        <p>读写会话工作区、按预算渐进加载领域 Skills，支撑可复用的遥感分析套路。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 CAPABILITIES 2 + DATA FLOW -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-3"></div></div>
+    <div class="gd-snum">08 / 12</div>
+    <p class="gd-eyebrow">Capabilities · 2/2</p>
+    <h2 class="gd-h2">编排与<span class="gd-grad">接入</span></h2>
+    <div class="gd-glass" style="margin-top:16px;padding:8px 26px">
+      <div class="gd-row">
+        <strong>并行子任务</strong>
+        <p>对可拆分的子问题通过 <code class="gd-mono gd-blue">spawn</code> 创建 sub-agent 并行处理，结果回传主 Agent 继续编排。</p>
+      </div>
+      <div class="gd-row">
+        <strong>质量审查</strong>
+        <p>复杂或高风险结论可调用 <code class="gd-mono gd-accent">critic_check</code>，由独立审查对草稿提出修改意见后再交付用户。</p>
+      </div>
+      <div class="gd-row">
+        <strong>人机协同 HITL</strong>
+        <p>关键信息缺失或需要确认时，Agent 可中断当前轮次向用户提问，收到回答后继续执行。</p>
+      </div>
+      <div class="gd-row">
+        <strong>Web 接入</strong>
+        <p>通过 WebSocket 与浏览器 WebUI（<code class="gd-mono">webui/</code>）对话；生产前端与 API 形态见架构文档接入与部署说明。</p>
+      </div>
+    </div>
+    <div class="gd-flow">
+      <span>前端</span><span class="arr">→</span>
+      <span>API</span><span class="arr">→</span>
+      <span>TerraAgentRunner</span><span class="arr">→</span>
+      <span>工具集</span><span class="arr">/</span>
+      <span>子 Agent</span><span class="arr">/</span>
+      <span>沙箱</span><span class="arr">/</span>
+      <span>MCP</span>
+    </div>
+    <p class="gd-dim" style="font-size:13px;margin-top:12px">整体数据流见 <a href="docs/ARCHITECTURE.md#2-package-and-runtime-shape">ARCHITECTURE — Runtime shape</a></p>
+  </section>
+
+  <!-- 09 DESIGN -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-2"></div></div>
+    <div class="gd-snum">09 / 12</div>
+    <p class="gd-eyebrow">Design</p>
+    <h2 class="gd-h2">设计<span class="gd-grad">要点</span></h2>
+    <div class="gd-grid-3">
+      <div class="gd-glass gd-glass-warm">
+        <h4 style="margin:0 0 10px">单一 Agent 循环</h4>
+        <p class="gd-dim" style="font-size:14px;line-height:1.6;margin:0">主 Agent 与子 Agent 共用同一套运行器，避免多套编排框架并存。</p>
+      </div>
+      <div class="gd-glass gd-glass-blue">
+        <h4 style="margin:0 0 10px">模型驱动编排</h4>
+        <p class="gd-dim" style="font-size:14px;line-height:1.6;margin:0">不预设固定任务模板；是否并行 spawn、是否调用审查工具，由模型根据任务与上下文动态决定。</p>
+      </div>
+      <div class="gd-glass gd-glass-green">
+        <h4 style="margin:0 0 10px">安全分层</h4>
+        <p class="gd-dim" style="font-size:14px;line-height:1.6;margin:0">输入清洗、工具合法性、执行权限与敏感信息脱敏等多层兜底。见架构文档 Security 章节。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 REPO STRUCTURE -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-1"></div><div class="gd-orb gd-orb-3"></div></div>
+    <div class="gd-snum">10 / 12</div>
+    <p class="gd-eyebrow">Repository</p>
+    <h2 class="gd-h2">仓库<span class="gd-grad">结构</span></h2>
+    <div class="gd-grid-2">
+      <div class="gd-glass gd-glass-blue">
+        <code class="gd-mono gd-blue" style="font-size:15px">terraagent/</code>
+        <p class="gd-dim" style="font-size:14px;margin:8px 0 0">TerraAgent 运行时实现（循环、Provider、通道、工具等）</p>
+      </div>
+      <div class="gd-glass">
+        <code class="gd-mono" style="font-size:15px;color:var(--gd-warm)">webui/</code>
+        <p class="gd-dim" style="font-size:14px;margin:8px 0 0">浏览器前端（开发期经 gateway 联调）</p>
+      </div>
+      <div class="gd-glass gd-glass-green">
+        <code class="gd-mono gd-green" style="font-size:15px">docs/ARCHITECTURE.md</code>
+        <p class="gd-dim" style="font-size:14px;margin:8px 0 0">产品与系统架构（验收与设计细节）</p>
+      </div>
+      <div class="gd-glass gd-glass-purple">
+        <code class="gd-mono" style="font-size:15px;color:var(--gd-purple)">AGENTS.md</code>
+        <p class="gd-dim" style="font-size:14px;margin:8px 0 0">面向 AI 协作者与本仓库的开发约定</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 LOCAL DEV -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-2"></div></div>
+    <div class="gd-snum">11 / 12</div>
+    <p class="gd-eyebrow">Development</p>
+    <h2 class="gd-h2">本地<span class="gd-grad">开发</span></h2>
+    <p class="gd-dim" style="margin-bottom:16px">Python 3.12 · 依赖管理使用 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a></p>
+    <pre class="gd-codebox"><span class="cm"># 首次或依赖变更后</span>
+<span class="kw">uv sync</span> --frozen --extra dev
+
+<span class="cm"># 代码检查</span>
+<span class="kw">uv run</span> ruff check terraagent/
+<span class="kw">uv run</span> pytest tests/...
+
+<span class="cm"># WebUI 本地启动（需 gateway）</span>
+<span class="kw">cd</span> webui && bun run dev</pre>
+    <div class="gd-glass gd-glass-warm" style="margin-top:20px">
+      <p style="font-size:15px;line-height:1.6;color:var(--gd-text2);margin:0">
+        生产环境部署、宿主机数据目录、MCP 与 <code class="gd-mono">sandbox-runner</code> 等以 <a href="docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a> 为准；本地机器通常不具备完整生产挂载，以逻辑与单元测试验证为主。
+      </p>
+    </div>
+  </section>
+
+  <!-- 12 THANKS -->
+  <section class="slide">
+    <div class="gd-ambient"><div class="gd-orb gd-orb-1"></div><div class="gd-orb gd-orb-3"></div></div>
+    <div class="gd-snum">12 / 12</div>
+    <div style="margin:auto 0;text-align:center">
+      <div class="gd-big gd-rainbow" style="font-size:140px">TerraAgent</div>
+      <p class="gd-lede" style="margin:24px auto 0;text-align:center">v0.2.0 · Standalone Runtime</p>
+      <p class="gd-dim" style="margin-top:16px;font-size:15px">自然语言 · 遥感 MCP · 沙箱 · Sub-agent · HITL</p>
+      <div style="margin-top:32px">
+        <span class="gd-tag">docs/ARCHITECTURE.md</span>
+        <span class="gd-tag">AGENTS.md</span>
+        <span class="gd-tag">TerraAgent</span>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
